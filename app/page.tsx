@@ -1,66 +1,170 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+"use client";
 
-export default function Home() {
+import { useState, useEffect, useRef } from "react";
+
+export default function VoiceToText() {
+  const [text, setText] = useState<string>("");
+  const [interimText, setInterimText] = useState<string>("");
+  const [isListening, setIsListening] = useState<boolean>(false);
+  const [status, setStatus] = useState<string>("Click Start to begin speaking");
+
+  const recognitionRef = useRef<any>(null);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const SpeechRecognition =
+        (window as any).SpeechRecognition ||
+        (window as any).webkitSpeechRecognition;
+
+      if (!SpeechRecognition) {
+        setStatus("Speech recognition not supported in this browser");
+        return;
+      }
+
+      recognitionRef.current = new SpeechRecognition();
+      recognitionRef.current.continuous = true;
+      recognitionRef.current.interimResults = true;
+
+      recognitionRef.current.onresult = (event: any) => {
+        let interim = "";
+        let final = text;
+
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const transcript = event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            final += transcript + " ";
+          } else {
+            interim += transcript;
+          }
+        }
+
+        setText(final);
+        setInterimText(interim);
+      };
+
+      recognitionRef.current.onstart = () => {
+        setStatus("Voice recognition active. Speak now.");
+        setIsListening(true);
+      };
+
+      recognitionRef.current.onend = () => {
+        // Auto-restart if still listening
+        if (isListening) {
+          recognitionRef.current.start();
+        } else {
+          setStatus("Voice recognition stopped.");
+        }
+      };
+
+      recognitionRef.current.onerror = (event: any) => {
+        setStatus(
+          event.error === "no-speech"
+            ? "No speech detected."
+            : `Error: ${event.error}`
+        );
+        setIsListening(false);
+      };
+    }
+
+    return () => {
+      if (recognitionRef.current) {
+        recognitionRef.current.stop();
+      }
+    };
+  }, [text]);
+
+  const startListening = () => {
+    if (recognitionRef.current) {
+      recognitionRef.current.start();
+    }
+  };
+
+  const stopListening = () => {
+    setIsListening(false); // Set to false first
+    if (recognitionRef.current) {
+      recognitionRef.current.stop();
+    }
+  };
+
+  const clearText = () => {
+    setText("");
+    setInterimText("");
+    setStatus("Text cleared. Click Start to begin speaking.");
+  };
+
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>To get started, edit the page.tsx file.</h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+    <div
+      style={{
+        maxWidth: "800px",
+        margin: "0 auto",
+        padding: "20px",
+        fontFamily: "Arial, sans-serif",
+      }}
+    >
+      <h1>Real-time Speech Recognition</h1>
+
+      <div
+        style={{
+          width: "100%",
+          minHeight: "200px",
+          border: "1px solid #ccc",
+          padding: "10px",
+          marginBottom: "20px",
+          borderRadius: "5px",
+          whiteSpace: "pre-wrap",
+          overflowY: "auto",
+        }}
+      >
+        {text}
+        <span style={{ color: "#999" }}>{interimText}</span>
+      </div>
+
+      <div style={{ display: "flex", gap: "10px", marginBottom: "20px" }}>
+        <button
+          onClick={startListening}
+          disabled={isListening}
+          style={{
+            ...buttonStyle,
+            backgroundColor: isListening ? "#cccccc" : "#4CAF50",
+            cursor: isListening ? "not-allowed" : "pointer",
+          }}
+        >
+          Start
+        </button>
+        <button
+          onClick={stopListening}
+          disabled={!isListening}
+          style={{
+            ...buttonStyle,
+            backgroundColor: !isListening ? "#cccccc" : "#4CAF50",
+            cursor: !isListening ? "not-allowed" : "pointer",
+          }}
+        >
+          Stop
+        </button>
+        <button onClick={clearText} style={buttonStyle}>
+          Clear
+        </button>
+      </div>
+
+      <div
+        style={{
+          padding: "10px",
+          backgroundColor: "#f8f8f8",
+          borderRadius: "5px",
+        }}
+      >
+        {status}
+      </div>
     </div>
   );
 }
+
+const buttonStyle: React.CSSProperties = {
+  padding: "10px 20px",
+  fontSize: "16px",
+  backgroundColor: "#4CAF50",
+  color: "white",
+  border: "none",
+  borderRadius: "5px",
+};
